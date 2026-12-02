@@ -203,6 +203,9 @@ async function main() {
       `  ✅ ${prefix}: ${describePrices(prices)} — ${offer.confidence}, ${grounded.provider}, ` +
         `${sourceUrl || 'без источника'}${offer.notes ? ` | ${offer.notes}` : ''}`
     );
+    for (const slot of prices) {
+      console.log(`       • ${slot.time}: будни ${slot.weekday} ₽ / выходные ${slot.weekend} ₽`);
+    }
 
     if (APPLY) {
       await prisma.court.update({
