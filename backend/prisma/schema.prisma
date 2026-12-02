@@ -35,6 +35,7 @@ model Court {
   description     String?
   prices          Json
   pricesSource    String? // URL источника цен (провенанс автоматики, см. scripts/fill-prices.ts)
+  pricesNotes     String? // чем обоснованы цены (цитата/оговорки источника)
   pricesUpdatedAt DateTime? // когда цены проверены автоматикой
   image           String?
   rating          Float     @default(0)

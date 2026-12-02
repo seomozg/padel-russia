@@ -199,6 +199,17 @@ export function describePrices(slots: PriceSlot[]): string {
   return `от ${min} ₽/час, слотов: ${slots.length}`;
 }
 
+/**
+ * Оговорки в notes, при которых цены нельзя писать автоматически:
+ * модель сама призналась, что часть цен отсутствовала и была чем-то заменена.
+ */
+const SUSPICIOUS_NOTE =
+  /(не указан|не указана|нет отдельной|принята та же|предполож|подстав|не найдена|не найдено)/i;
+
+export function hasSuspiciousNotes(notes: string | null | undefined): boolean {
+  return SUSPICIOUS_NOTE.test((notes || '').trim());
+}
+
 
 /** Уровень уверенности не ниже порога (--min-confidence). */
 export function meetsConfidence(value: PriceConfidence, minimum: PriceConfidence): boolean {

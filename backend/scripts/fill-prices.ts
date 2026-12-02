@@ -16,6 +16,7 @@ import {
   buildPriceSearchQuery,
   describePrices,
   hasPrices,
+  hasSuspiciousNotes,
   meetsConfidence,
   mergePrices,
   parsePriceResponse,
@@ -32,6 +33,8 @@ import {
 const APPLY = process.argv.includes('--apply');
 const ALL = process.argv.includes('--all');
 const FORCE = process.argv.includes('--force');
+/** Очистить цены у выбранных клубов (обслуживание: перед чистым прогоном). */
+const RESET = process.argv.includes('--reset');
 const LIMIT = parseInt(getArg('--limit') || '0', 10) || 0;
 const CITY_FILTER = (getArg('--city') || '').trim();
 const MAX_AGE_DAYS = parseInt(getArg('--max-age-days') || '0', 10) || 0;
@@ -111,6 +114,21 @@ async function main() {
 
   console.log(`Клубов в выборке: ${rows.length}, в обработке: ${targets.length}\n`);
 
+  if (RESET) {
+    if (!APPLY) {
+      console.log(`DRY-RUN (--reset): будет очищено клубов: ${targets.length}. Добавьте --apply.`);
+      return;
+    }
+    for (const row of targets) {
+      await prisma.court.update({
+        where: { slug: row.slug },
+        data: { prices: [], pricesSource: null, pricesNotes: null, pricesUpdatedAt: null },
+      });
+    }
+    console.log(`🧹 Цены очищены у ${targets.length} клубов. Запустите без --reset для повторного заполнения.`);
+    return;
+  }
+
   let filled = 0;
   let skippedExisting = 0;
   let notFound = 0;
@@ -186,6 +204,15 @@ async function main() {
       return;
     }
 
+    // Модель сама призналась, что часть цен отсутствовала и была заменена —
+    // такие данные не пишем, отправляем на ручную проверку
+    if (hasSuspiciousNotes(offer.notes)) {
+      lowConfidence++;
+      review.push(`${row.slug}: ${describePrices(offer.prices)} ← ${sourceUrl || 'без источника'} | ${offer.notes}`);
+      console.log(`  ⚠️ ${prefix}: оговорка в источнике (${offer.notes}), на проверку`);
+      return;
+    }
+
     const prices = mergePrices(row.prices, offer.prices, { force: FORCE });
     if (prices.length === 0) {
       notFound++;
@@ -207,6 +234,7 @@ async function main() {
         data: {
           prices: prices as any,
           pricesSource: sourceUrl,
+          pricesNotes: offer.notes,
           pricesUpdatedAt: new Date(),
         },
       });

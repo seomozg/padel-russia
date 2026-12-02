@@ -4,6 +4,7 @@ import {
   buildPriceSearchQuery,
   describePrices,
   hasPrices,
+  hasSuspiciousNotes,
   isPlausibleCourtPrice,
   meetsConfidence,
   mergePrices,
@@ -168,6 +169,21 @@ describe('parseModelJson / parsePriceResponse', () => {
 
 describe('mergePrices / hasPrices / describePrices', () => {
   const existing = [{ time: 'День', weekday: 2000, weekend: 3000 }];
+
+describe('hasSuspiciousNotes', () => {
+  it('ловит признания модели о подставленных ценах', () => {
+    expect(hasSuspiciousNotes('выходные отдельно не указаны, принята та же цена')).toBe(true);
+    expect(hasSuspiciousNotes('цена выходных не найдена')).toBe(true);
+    expect(hasSuspiciousNotes('подставлена цена будней')).toBe(true);
+  });
+
+  it('не мешает нормальным пояснениям', () => {
+    expect(hasSuspiciousNotes('цены с официального сайта клуба')).toBe(false);
+    expect(hasSuspiciousNotes('слоты сопоставлены по времени суток')).toBe(false);
+    expect(hasSuspiciousNotes(null)).toBe(false);
+  });
+});
+
   const incoming = [{ time: 'Вечер', weekday: 3000, weekend: 4000 }];
 
   it('не перетирает уже заполненные цены без --force', () => {
