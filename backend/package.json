@@ -21,6 +21,7 @@
     "geocode:courts": "ts-node scripts/geocode-courts.ts",
     "discover:courts": "ts-node scripts/discover-courts.ts",
     "refresh:details": "ts-node scripts/refresh-court-details.ts",
+    "fill:prices": "ts-node scripts/fill-prices.ts",
     "translate:news": "ts-node scripts/translate-articles.ts",
     "seed": "ts-node scripts/seed.ts"
   },

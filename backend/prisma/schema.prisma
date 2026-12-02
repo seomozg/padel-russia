@@ -22,29 +22,31 @@ model User {
 }
 
 model Court {
-  id           String   @id @default(cuid())
-  slug         String   @unique
-  name         String
-  city         String
-  address      String
-  coordinates  Json
-  type         String
-  amenities    Json
-  phone        String?
-  workingHours String?
-  description  String?
-  prices       Json
-  image        String?
-  rating       Float    @default(0)
-  reviewCount  Int      @default(0)
-  likes        Int      @default(0)
-  courtsCount  Int      @default(1)
-  tags         Json?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  sourceUrl    String?
-  source       String?
-  reviews      Review[]
+  id              String    @id @default(cuid())
+  slug            String    @unique
+  name            String
+  city            String
+  address         String
+  coordinates     Json
+  type            String
+  amenities       Json
+  phone           String?
+  workingHours    String?
+  description     String?
+  prices          Json
+  pricesSource    String? // URL источника цен (провенанс автоматики, см. scripts/fill-prices.ts)
+  pricesUpdatedAt DateTime? // когда цены проверены автоматикой
+  image           String?
+  rating          Float     @default(0)
+  reviewCount     Int       @default(0)
+  likes           Int       @default(0)
+  courtsCount     Int       @default(1)
+  tags            Json?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  sourceUrl       String?
+  source          String?
+  reviews         Review[]
 
   @@index([city])
   @@index([type])
