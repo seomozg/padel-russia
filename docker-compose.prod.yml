@@ -11,7 +11,9 @@ services:
     expose:
       - "3001"
     environment:
-      - DATABASE_URL=file:/app/prisma/dev.db
+      # БД лежит на volume /app/data (НЕ /app/prisma: иначе том перекрывает
+      # schema.prisma из образа и prisma db push видит устаревшую схему)
+      - DATABASE_URL=file:/app/data/dev.db
       - JWT_SECRET=${JWT_SECRET:-your-secret-key}
       - GOOGLE_PLACES_API_KEY=${GOOGLE_PLACES_API_KEY}
       - PERPLEXITY_API_KEY=${PERPLEXITY_API_KEY}
@@ -25,7 +27,7 @@ services:
       - REDIS_ENABLED=false
       - NODE_ENV=production
     volumes:
-      - db-data:/app/prisma
+      - db-data:/app/data
       - images-data:/app/public/images
     restart: unless-stopped
     networks:
