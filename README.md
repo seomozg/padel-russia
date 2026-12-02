@@ -47,13 +47,12 @@ padel-russia/
 ├── backend/                 # Express API + Prisma + Jest
 │   ├── src/modules/         # бизнес-модули (courts, scraper, auth, …)
 │   │   └── courts/discovery/# парсеры 3 источников, нормализация, дедуп (с юнит-тестами)
-│   └── scripts/             # CLI: discover-courts, geocode-courts, scrape-news, translate-articles
+│   └── scripts/             # CLI: discover-courts, refresh-court-details, geocode-courts, …
 │       └── lib/             # HTTP, статистика, отчёт, --fill-images для discovery
 ├── frontend-next/           # Next.js 14 (публичный сайт + админка)
 ├── nginx/                   # конфиг nginx
 ├── scripts/                 # cron-news.sh и служебные скрипты
-├── docker-compose.yml       # dev-окружение
-└── docker-compose.prod.yml  # продакшен (backend + frontend + nginx)
+└── docker-compose.prod.yml  # единственный compose-файл (backend + frontend; nginx — хостовый)
 ```
 
 ## Быстрый старт
@@ -119,6 +118,8 @@ cd frontend-next && npx vitest run
 cd backend
 npm run discover:courts              # dry-run: поиск новых клубов (отчёт в консоль)
 npm run discover:courts -- --apply   # записать найденное в каталог
+npm run refresh:details              # dry-run: дозаполнить адреса/телефоны/часы клубов
+npm run refresh:details -- --apply   # записать (только пустые и заглушки)
 npm run geocode:courts -- --apply    # догеокодить корты без координат
 npm run scrape:news                  # вручную запарсить новости
 npm run translate:news               # вручную перевести не переведённые статьи

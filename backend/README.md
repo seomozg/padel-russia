@@ -306,7 +306,9 @@ POST /data-collector/courts/collect
 
 ### Поиск новых кортов (`npm run discover:courts`)
 Без API-ключей, три безключевых источника:
-- **PadelMesh** (`padelmesh.com`, 179 клубов) — координаты/часы/тип/фото из листинга, адрес/телефон/описание/удобства из JSON-LD страницы клуба;
+- **PadelMesh** (`padelmesh.ru`, ~180 клубов) — координаты/часы/тип/фото из листинга, адрес/телефон/описание/удобства из JSON-LD страницы клуба;
+  ⚠️ 02.12.2026 каталог переехал с `padelmesh.com`: старый домен отдаёт 301 только на часть страниц, карточки клубов — 404.
+  Все URL приводятся к `padelmesh.ru` через `normalizePadelmeshUrl` (в т.ч. уже лежащие в БД);
 - **МячМяч** (`padel.myachmyach.ru`, sitemap городов) — JSON-LD клуба, координаты через Nominatim;
 - **Федерация падела** (`federationpadel.ru/addresses`) — адрес/телефон/описание, координаты через Nominatim.
 
@@ -327,6 +329,25 @@ npm run discover:courts -- --limit=5             # отладочный прог
 Дедупликация против каталога (3 уровня): `sourceUrl` → нормализованное `название+город` → координаты ближе 200 м (haversine). Цены не фейковятся (`prices=[]`, в карточке — «Цена по запросу»), фото скачиваются в volume `/images/courts`. Логика парсинга/дедупа покрыта тестами: `npx jest src/modules/courts/court-discovery.test.ts`.
 
 Структура кода: парсеры источников, нормализация и дедуп разнесены по модулям `src/modules/courts/discovery/*` (единая точка входа — баррель `court-discovery.ts`); CLI-конвейер — `scripts/discover-courts.ts`, вспомогательные вещи (HTTP, статистика, отчёт, `--fill-images`) — `scripts/lib/*`.
+
+### Дозаполнение деталей клубов (`npm run refresh:details`)
+Бэкфилл адреса/телефона/часов/удобств/описания у уже добавленных клубов PadelMesh
+со страницы клуба каталога (JSON-LD). Нужен после переезда каталога на новый домен:
+у 173 клубов в БД стояла заглушка «`<город>, адрес не указан`», потому что карточки
+старого домена отдавали 404.
+
+```bash
+npm run refresh:details                          # dry-run: что будет обновлено
+npm run refresh:details -- --apply               # записать (только пустые/заглушки)
+npm run refresh:details -- --all --apply         # все padelmesh-клубы (не только заглушки)
+npm run refresh:details -- --city=Москва --limit=5
+```
+
+Правило: пустое/заглушечное поле заполняется, реальные данные каталога не перетираются
+(адрес сравнивается с `ADDRESS_PLACEHOLDER`, описание — с шаблоном
+`Падел-клуб «X» в городе Y.`). Заодно `sourceUrl` приводится к актуальному домену.
+Логика — чистая функция `buildDetailsUpdate` в `src/modules/courts/discovery/details.ts`,
+покрыта тестами `npx jest src/modules/courts/court-details.test.ts`.
 
 ### Геокодинг кортов (`npm run geocode:courts`)
 ```bash
