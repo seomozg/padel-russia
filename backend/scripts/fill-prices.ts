@@ -36,6 +36,8 @@ const LIMIT = parseInt(getArg('--limit') || '0', 10) || 0;
 const CITY_FILTER = (getArg('--city') || '').trim();
 const MAX_AGE_DAYS = parseInt(getArg('--max-age-days') || '0', 10) || 0;
 const MAX_REQUESTS = parseInt(getArg('--max-requests') || '250', 10) || 250;
+/** Сколько клубов обрабатывать одновременно (по умолчанию 3: API держат латентность). */
+const CONCURRENCY = Math.max(1, parseInt(getArg('--concurrency') || '3', 10) || 3);
 const DELAY_MS = parseInt(getArg('--sleep') || '1500', 10);
 const MIN_CONFIDENCE = (getArg('--min-confidence') || 'medium') as PriceConfidence;
 
@@ -117,16 +119,8 @@ async function main() {
   let requests = 0;
   const review: string[] = [];
 
-  for (let i = 0; i < targets.length; i++) {
-    const row = targets[i];
-
-    if (requests >= MAX_REQUESTS) {
-      console.log(`\n⚠️ Достигнут лимит запросов (--max-requests=${MAX_REQUESTS}) — останавливаемся.`);
-      break;
-    }
-
-    const prefix = `[${i + 1}/${targets.length}] ${row.name} (${row.city})`;
-
+  // Один клуб: веб-поиск → извлечение → валидация → запись в БД.
+  const processCourt = async (row: CourtRow, prefix: string): Promise<void> => {
     let grounded: Awaited<ReturnType<typeof fetchGroundedPriceText>> = null;
     try {
       grounded = await fetchGroundedPriceText(buildPriceSearchQuery(row), row.sourceUrl);
@@ -136,14 +130,14 @@ async function main() {
       review.push(`${row.slug}: ${error.message}`);
       console.log(`  ❌ ${prefix}: ${error.message}`);
       await sleep(DELAY_MS);
-      continue;
+      return;
     }
 
     if (!grounded) {
       errors++;
       console.log(`  ⏭️  ${prefix}: не удалось получить источник цен`);
       await sleep(DELAY_MS);
-      continue;
+      return;
     }
 
     let content: string | null = null;
@@ -155,7 +149,7 @@ async function main() {
       review.push(`${row.slug}: ${error.message}`);
       console.log(`  ❌ ${prefix}: ${error.message}`);
       await sleep(DELAY_MS);
-      continue;
+      return;
     }
     await sleep(DELAY_MS);
 
@@ -164,13 +158,13 @@ async function main() {
       errors++;
       review.push(`${row.slug}: модель вернула не-JSON`);
       console.log(`  ❌ ${prefix}: модель вернула не-JSON`);
-      continue;
+      return;
     }
 
     if (!offer.found) {
       notFound++;
       console.log(`  ⏭️  ${prefix}: цен не найдено${offer.notes ? ` (${offer.notes})` : ''}`);
-      continue;
+      return;
     }
 
     const sourceUrl = offer.sourceUrl || grounded.citations[0] || null;
@@ -183,20 +177,20 @@ async function main() {
       console.log(
         `  ⚠️ ${prefix}: ${describePrices(offer.prices)} — уверенность ${offer.confidence}, на проверку`
       );
-      continue;
+      return;
     }
 
     if (hasPrices(row.prices) && !FORCE) {
       skippedExisting++;
       console.log(`  ⏭️  ${prefix}: цены уже заполнены (нужен --force)`);
-      continue;
+      return;
     }
 
     const prices = mergePrices(row.prices, offer.prices, { force: FORCE });
     if (prices.length === 0) {
       notFound++;
       console.log(`  ⏭️  ${prefix}: валидных слотов нет`);
-      continue;
+      return;
     }
 
     console.log(
@@ -218,6 +212,21 @@ async function main() {
       });
     }
     filled++;
+  };
+
+  // Параллельные батчи: латентность Perplexity/DeepSeek ~5-10 с на клуб,
+  // поэтому последовательный проход по 223 клубам занимал бы больше часа.
+  for (let i = 0; i < targets.length && requests < MAX_REQUESTS; i += CONCURRENCY) {
+    const batch = targets.slice(i, i + CONCURRENCY);
+    await Promise.all(
+      batch.map((row, offset) =>
+        processCourt(row, `[${i + offset + 1}/${targets.length}] ${row.name} (${row.city})`)
+      )
+    );
+  }
+
+  if (requests >= MAX_REQUESTS) {
+    console.log(`\n⚠️ Достигнут лимит запросов (--max-requests=${MAX_REQUESTS}) — останавливаемся.`);
   }
 
   console.log('\n' + '='.repeat(60));

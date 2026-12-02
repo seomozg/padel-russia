@@ -326,7 +326,7 @@ npm run discover:courts -- --limit=5             # отладочный прог
 с городской карточки (`img.club-logo`). Режим `--fill-images` проходит по кортам с
 заглушкой и качает картинки пачкой из листингов, не трогая остальной пайплайн.
 
-Дедупликация против каталога (3 уровня): `sourceUrl` → нормализованное `название+город` → координаты ближе 200 м (haversine). Цены не фейковятся (`prices=[]`, в карточке — «Цена по запросу»), фото скачиваются в volume `/images/courts`. Логика парсинга/дедупа покрыта тестами: `npx jest src/modules/courts/court-discovery.test.ts`.
+Дедупликация против каталога (3 уровня): `sourceUrl` → нормализованное `название+город` → координаты ближе 200 м (haversine). Цены при добавлении не выдумываются (`prices=[]`, в карточке — «Цена по запросу») — их заполняет отдельный пайплайн `npm run fill:prices` (см. ниже) с проверяемым источником. Фото скачиваются в volume `/images/courts`. Логика парсинга/дедупа покрыта тестами: `npx jest src/modules/courts/court-discovery.test.ts`.
 
 Структура кода: парсеры источников, нормализация и дедуп разнесены по модулям `src/modules/courts/discovery/*` (единая точка входа — баррель `court-discovery.ts`); CLI-конвейер — `scripts/discover-courts.ts`, вспомогательные вещи (HTTP, статистика, отчёт, `--fill-images`) — `scripts/lib/*`.
 
@@ -348,6 +348,42 @@ npm run refresh:details -- --city=Москва --limit=5
 `Падел-клуб «X» в городе Y.`). Заодно `sourceUrl` приводится к актуальному домену.
 Логика — чистая функция `buildDetailsUpdate` в `src/modules/courts/discovery/details.ts`,
 покрыта тестами `npx jest src/modules/courts/court-details.test.ts`.
+
+### Цены аренды (`npm run fill:prices`)
+Заполняет `Court.prices` (`[{ time, weekday, weekend }]`, ₽/час) автоматикой с **проверяемым источником**.
+
+Почему две ступени: у API DeepSeek **нет веб-поиска** (он есть только в веб-чате), поэтому
+вопрос «сколько стоит аренда в клубе X» через API даёт выдуманные цифры. Схема:
+
+1. **Perplexity `sonar`** — retrieval: находит страницы с ценами клуба, возвращает текст,
+   `citations` и сниппеты `search_results`;
+2. **DeepSeek `deepseek-chat`** (`response_format: json_object`) — extraction: достаёт цены
+   **только** из найденного текста (правила: не додумывать, не пересчитывать, не заполнять
+   слот, если цены выходных в источнике нет);
+3. **`pricing-utils`** — валидация: диапазон 300…30 000 ₽/час, целые рубли, дедуп слотов,
+   `mergePrices` не перетирает уже заполненные цены без `--force`.
+
+```bash
+npm run fill:prices                                   # dry-run по клубам без цен
+npm run fill:prices -- --apply                        # записать
+npm run fill:prices -- --limit=5 --city=Москва        # отладочный прогон
+npm run fill:prices -- --all --max-age-days=90 --apply # обновить устаревшие цены
+npm run fill:prices -- --force --apply                # перезаписать любые цены
+```
+
+Флаги: `--apply`, `--limit=N`, `--city=`, `--force`, `--all`, `--max-age-days=N`,
+`--min-confidence=low|medium|high` (по умолчанию `medium`: всё, что ниже, попадает
+в список «на ручную проверку»), `--concurrency=N` (сколько клубов обрабатывать
+одновременно, по умолчанию 3 — латентность API ~5-10 с на клуб),
+`--max-requests=N` (защита от перерасхода, по умолчанию 250),
+`--sleep=мс` (пауза между клубами).
+
+Что пишется в БД: `prices`, `pricesSource` (URL источника), `pricesUpdatedAt` (дата проверки).
+Стоимость: ~1 запрос к Perplexity + 1 к DeepSeek на клуб (≈ $5/1000 запросов Perplexity →
+порядка $1.5 на 223 клуба). При 402 (нет баланса) или 401 (невалидный ключ) скрипт
+останавливается с человекочитаемым сообщением и не пишет мусор.
+Логика разбора/валидации — `src/modules/courts/pricing-utils.ts`,
+тесты: `npx jest src/modules/courts/pricing-utils.test.ts`.
 
 ### Геокодинг кортов (`npm run geocode:courts`)
 ```bash
