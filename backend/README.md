@@ -385,6 +385,15 @@ npm run fill:prices -- --force --apply                # перезаписать
 Логика разбора/валидации — `src/modules/courts/pricing-utils.ts`,
 тесты: `npx jest src/modules/courts/pricing-utils.test.ts`.
 
+Если нужен автоматический освежающий прогон, добавляется одной строкой в crontab сервера
+(раз в месяц, только цены старше 60 дней):
+
+```bash
+0 5 1 * * cd /opt/padel-russia && docker exec padel-russia-backend-1 \
+  npx ts-node scripts/fill-prices.ts --all --max-age-days=60 --apply \
+  >> /var/log/padel-prices.log 2>&1
+```
+
 ### Геокодинг кортов (`npm run geocode:courts`)
 ```bash
 npm run geocode:courts             # dry-run: отчёт без записи
