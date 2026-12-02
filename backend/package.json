@@ -20,6 +20,7 @@
     "enrich:photos": "ts-node scripts/enrich-courts-photos.ts",
     "geocode:courts": "ts-node scripts/geocode-courts.ts",
     "discover:courts": "ts-node scripts/discover-courts.ts",
+    "refresh:details": "ts-node scripts/refresh-court-details.ts",
     "translate:news": "ts-node scripts/translate-articles.ts",
     "seed": "ts-node scripts/seed.ts"
   },

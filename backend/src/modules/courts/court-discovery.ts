@@ -12,6 +12,7 @@
 //   jsonld.ts     — разбор JSON-LD (Schema.org) со страниц клубов;
 //   padelmesh.ts, myachmyach.ts, federation.ts — парсеры источников;
 //   dedupe.ts     — дедупликация против каталога (имя/город/координаты);
-//   candidate.ts  — сборка записи для prisma.court.create.
+//   candidate.ts  — сборка записи для prisma.court.create;
+//   details.ts    — дозаполнение деталей существующего клуба (адрес/тел/часы).
 // Здесь — единая точка входа. Чистые функции покрыты court-discovery.test.ts.
 export * from './discovery';

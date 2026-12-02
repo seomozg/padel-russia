@@ -20,6 +20,11 @@ export function uniqueSlug(base: string, used: Set<string>): string {
   return fallback;
 }
 
+/** Описание-заглушка для клубов, у которых каталог не дал текста. */
+export function generatedDescription(name: string, city: string): string {
+  return `Падел-клуб «${name}» в городе ${city}.`;
+}
+
 /** Кандидат → данные для prisma.court.create. */
 export function candidateToCourtData(
   candidate: CourtCandidate,
@@ -60,8 +65,7 @@ export function candidateToCourtData(
     phone: candidate.phone,
     workingHours: candidate.workingHours,
     description:
-      candidate.description ||
-      `Падел-клуб «${candidate.name}» в городе ${candidate.city}.`,
+      candidate.description || generatedDescription(candidate.name, candidate.city),
     prices: [],
     image: options.imagePath,
     rating: 0,

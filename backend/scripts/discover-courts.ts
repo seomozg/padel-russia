@@ -15,6 +15,7 @@ import {
   cityFromMeta,
   dedupeCandidate,
   looksLikeCity,
+  normalizePadelmeshUrl,
   parseFederationAddresses,
   parseMyachmyachCity,
   parseMyachmyachClub,
@@ -294,7 +295,9 @@ async function main() {
     slug: row.slug,
     name: row.name,
     city: row.city,
-    sourceUrl: row.sourceUrl,
+    // В БД могут лежать URL со старого домена padelmesh.com — приводим к канону,
+    // иначе дедуп по sourceUrl не увидит уже добавленные клубы
+    sourceUrl: normalizePadelmeshUrl(row.sourceUrl),
     coordinates: row.coordinates,
   }));
   const pool: ExistingCourt[] = [...original];

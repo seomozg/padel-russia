@@ -4,9 +4,12 @@ import {
   candidateToCourtData,
   cityFromMeta,
   dedupeCandidate,
+  formatPadelmeshAddress,
+  generatedDescription,
   inferType,
   looksLikeCity,
   mapAmenities,
+  normalizePadelmeshUrl,
   normalizePhone,
   parseFederationAddresses,
   parseMyachmyachCity,
@@ -106,7 +109,7 @@ describe('parsePadelmeshListing', () => {
     const goPadel = items[0];
     expect(goPadel.name).toBe('Go Padel');
     expect(goPadel.city).toBe('Ярославль');
-    expect(goPadel.sourceUrl).toBe('https://padelmesh.com/ru/ru/yaroslavl/clubs/go-padel-live');
+    expect(goPadel.sourceUrl).toBe('https://padelmesh.ru/yaroslavl/clubs/go-padel-live');
     expect(goPadel.coordinates).toEqual({ lat: 57.64815592, lng: 39.85141644 });
     expect(goPadel.type).toBe('indoor');
     expect(goPadel.courtsCount).toBe(6);
@@ -127,7 +130,7 @@ describe('parsePadelmeshClub (JSON-LD)', () => {
   it('извлекает адрес, телефон, описание, удобства и часы', () => {
     const details = parsePadelmeshClub(PADELMESH_CLUB_HTML);
     expect(details).toBeTruthy();
-    expect(details!.address).toBe('пр. Октября, 78, г. Ярославль');
+    expect(details!.address).toBe('Ярославль, пр. Октября, 78');
     expect(details!.phone).toBe('+7 (485) 259-30-83');
     expect(details!.description).toContain('6 панорамными кортами');
     expect(details!.image).toContain('/large/');
@@ -137,6 +140,59 @@ describe('parsePadelmeshClub (JSON-LD)', () => {
 
   it('возвращает null без JSON-LD', () => {
     expect(parsePadelmeshClub('<html><body>нет данных</body></html>')).toBeNull();
+  });
+});
+
+describe('normalizePadelmeshUrl (переезд каталога на padelmesh.ru)', () => {
+  it('переписывает старый домен на актуальный', () => {
+    expect(normalizePadelmeshUrl('https://padelmesh.com/moscow/clubs/papa-padel')).toBe(
+      'https://padelmesh.ru/moscow/clubs/papa-padel'
+    );
+    expect(normalizePadelmeshUrl('https://www.padelmesh.com/tula/clubs/lunda-padel-tula')).toBe(
+      'https://padelmesh.ru/tula/clubs/lunda-padel-tula'
+    );
+  });
+
+  it('резолвит относительные пути и снимает легаси-локаль /ru/ru/', () => {
+    expect(normalizePadelmeshUrl('/yaroslavl/clubs/go-padel-live')).toBe(
+      'https://padelmesh.ru/yaroslavl/clubs/go-padel-live'
+    );
+    expect(normalizePadelmeshUrl('/ru/ru/yaroslavl/clubs/go-padel-live')).toBe(
+      'https://padelmesh.ru/yaroslavl/clubs/go-padel-live'
+    );
+  });
+
+  it('снимает хвостовой слэш и query-хвост, не портит чужие домены', () => {
+    expect(normalizePadelmeshUrl('https://padelmesh.ru/moscow/clubs/x/?ref=1')).toBe(
+      'https://padelmesh.ru/moscow/clubs/x'
+    );
+    expect(normalizePadelmeshUrl('https://padel.myachmyach.ru/club-padelsquash')).toBe(
+      'https://padel.myachmyach.ru/club-padelsquash'
+    );
+    expect(normalizePadelmeshUrl(null)).toBeNull();
+    expect(normalizePadelmeshUrl('   ')).toBeNull();
+  });
+});
+
+describe('formatPadelmeshAddress', () => {
+  it('ставит город первым сегментом и убирает дубль города из улицы', () => {
+    expect(formatPadelmeshAddress('Фестивальная 2А, Москва', 'Москва')).toBe('Москва, Фестивальная 2А');
+    expect(formatPadelmeshAddress('пр. Октября, 78, г. Ярославль', 'Ярославль')).toBe(
+      'Ярославль, пр. Октября, 78'
+    );
+    expect(formatPadelmeshAddress('наб. Дрейера, 50, Тула', 'Тула')).toBe('Тула, наб. Дрейера, 50');
+  });
+
+  it('оставляет улицу как есть, если город не указан', () => {
+    expect(formatPadelmeshAddress('ул. Коровники, 45', '')).toBe('ул. Коровники, 45');
+    expect(formatPadelmeshAddress('', 'Суздаль')).toBe('Суздаль');
+    expect(formatPadelmeshAddress('', '')).toBeNull();
+  });
+});
+
+describe('generatedDescription', () => {
+  it('шаблон описания совпадает с описанием-заглушкой из candidateToCourtData', () => {
+    expect(generatedDescription('Go Padel', 'Калуга')).toBe('Падел-клуб «Go Padel» в городе Калуга.');
   });
 });
 

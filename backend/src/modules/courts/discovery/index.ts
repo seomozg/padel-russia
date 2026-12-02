@@ -9,3 +9,4 @@ export * from './myachmyach';
 export * from './federation';
 export * from './dedupe';
 export * from './candidate';
+export * from './details';
