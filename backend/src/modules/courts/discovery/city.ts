@@ -1,4 +1,6 @@
 // Города: извлечение из meta-строк каталогов и очистка от мусора адресов.
+import { normalizeCityName } from '../../cities/city-name';
+
 /** «Свердловская область, Екатеринбург» → «Екатеринбург» (последний сегмент). */
 export function cityFromMeta(meta: string): string {
   const segments = meta
@@ -25,14 +27,16 @@ export function looksLikeCity(value: string): boolean {
  * Город из каталога бывает мусорным («Венецианская улица», «Падел Владивосток»).
  * Если city не похож на город — достаём первый правдоподобный сегмент адреса,
  * пропуская региональные («Свердловская область, Екатеринбург, …» → «Екатеринбург»).
+ * Результат всегда нормализован: «Tюмень» → «Тюмень», «Ви́дное» → «Видное»
+ * (см. modules/cities/city-name.ts) — иначе в каталоге живут города-двойники.
  */
 export function refineCity(city: string, address: string | null): string {
-  const trimmed = (city || '').trim();
+  const trimmed = normalizeCityName(city);
   if (looksLikeCity(trimmed)) return trimmed;
 
   for (const segment of (address || '').split(',').map((s) => s.trim())) {
     if (!segment || REGION_PARTS.test(segment)) continue;
-    if (looksLikeCity(segment)) return segment;
+    if (looksLikeCity(segment)) return normalizeCityName(segment);
   }
   return trimmed;
 }

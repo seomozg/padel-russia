@@ -7,17 +7,38 @@ const router = express.Router();
 // GET /articles - список статей с фильтрами
 router.get('/', async (req, res) => {
   try {
-    const { category, limit = '10' } = req.query;
+    const { category, limit = '10', offset = '0', fields } = req.query;
 
     const where: any = { published: true };
     if (category) {
       where.category = category;
     }
 
+    // fields=list — только данные для карточек (без content):
+    // 161 статья весит ~40 КБ вместо ~500 КБ, листинг новостей остаётся лёгким
+    const select =
+      fields === 'list'
+        ? {
+            id: true,
+            slug: true,
+            title: true,
+            excerpt: true,
+            image: true,
+            category: true,
+            readTime: true,
+            author: true,
+            published: true,
+            createdAt: true,
+            updatedAt: true,
+          }
+        : undefined;
+
     const articles = await prisma.article.findMany({
       where,
       orderBy: { createdAt: 'desc' },
       take: parseInt(limit as string),
+      skip: parseInt(offset as string) || 0,
+      ...(select ? { select } : {}),
     });
 
     res.json(articles);

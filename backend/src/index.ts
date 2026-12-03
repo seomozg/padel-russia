@@ -8,6 +8,7 @@ import path from 'path';
 import fs from 'fs';
 import { courtsRouter } from './modules/courts/courts.routes';
 import { articlesRouter } from './modules/articles/articles.routes';
+import { citiesRouter } from './modules/cities/cities.routes';
 import { reviewsRouter } from './modules/reviews/reviews.routes';
 import { mapsRouter } from './modules/maps/maps.routes';
 import { authRouter } from './modules/auth/auth.routes';
@@ -60,6 +61,7 @@ app.use(limiter);
 // Routes
 app.use('/auth', authRouter);
 app.use('/courts', courtsRouter);
+app.use('/cities', citiesRouter);
 app.use('/articles', articlesRouter);
 app.use('/reviews', reviewsRouter);
 app.use('/maps', mapsRouter);

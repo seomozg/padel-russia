@@ -23,6 +23,7 @@
     "refresh:details": "ts-node scripts/refresh-court-details.ts",
     "fill:prices": "ts-node scripts/fill-prices.ts",
     "translate:news": "ts-node scripts/translate-articles.ts",
+    "normalize:cities": "ts-node scripts/normalize-cities.ts",
     "seed": "ts-node scripts/seed.ts"
   },
   "keywords": [],
