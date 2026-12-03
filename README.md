@@ -12,7 +12,7 @@
 - **Новости** — парсинг RSS-лент каждые 4 часа по cron, автоматический перевод статей через DeepSeek (с идемпотентным дозаполнением), дедуп по `sourceUrl`, ручное управление публикацией в админке.
 - **Отзывы и лайки** — оценка клубов, лайки отзывов, JWT-аутентификация.
 - **Админ-панель** — CRUD для кортов и статей, загрузка изображений, управление публикациями.
-- **SEO** — SSR на Next.js App Router, мета-теги, JSON-LD (SportsClub), sitemap (288 URL), robots.txt.
+- **SEO** — SSR на Next.js App Router, мета-теги с корректными падежами городов, JSON-LD (CollectionPage, ItemList, BreadcrumbList, SportsActivityLocation, Article), посадочные страницы городов `/padel-korty/<slug>`, sitemap с городами и реальным `lastmod`, robots.txt, HTTP/2.
 - **Аналитика** — Яндекс.Метрика (включая вебвизор).
 
 ## Стек
@@ -38,7 +38,7 @@ flowchart LR
 ```
 
 - `frontend-next/` — публичный сайт (SSR) и страница админки (`/admin`, клиентский React).
-- `backend/` — REST API (`/api/*`), модули: `courts`, `articles`, `auth`, `reviews`, `maps`, `scraper` (RSS + перевод), `data-collector`.
+- `backend/` — REST API (`/api/*`), модули: `courts`, `cities`, `articles`, `auth`, `reviews`, `maps`, `scraper` (RSS + перевод), `data-collector`.
 - `nginx/prod.conf` — единая точка входа: `/api`, `/upload`, `/images`, `/health` → backend; остальное → frontend.
 
 ## Структура репозитория
@@ -46,7 +46,8 @@ flowchart LR
 ```
 padel-russia/
 ├── backend/                 # Express API + Prisma + Jest
-│   ├── src/modules/         # бизнес-модули (courts, scraper, auth, …)
+│   ├── src/modules/         # бизнес-модули (courts, cities, scraper, auth, …)
+│   │   ├── cities/          # нормализация названий, транслит-слаги, агрегаты для /padel-korty
 │   │   └── courts/discovery/# парсеры 3 источников, нормализация, дедуп (с юнит-тестами)
 │   └── scripts/             # CLI: discover-courts, refresh-court-details, geocode-courts, …
 │       └── lib/             # HTTP, статистика, отчёт, --fill-images для discovery
@@ -109,9 +110,24 @@ nginx слушает 80/443, TLS — Let's Encrypt (`/etc/letsencrypt`). Дет�
 # Backend — Jest (бизнес-логика: discovery, геокодинг, парсеры, перевод, auth)
 cd backend && npm test
 
-# Frontend — Vitest (формы админки, sitemap)
+# Frontend — Vitest (формы админки, sitemap, падежи городов, markdown статей)
 cd frontend-next && npx vitest run
 ```
+
+## SEO-архитектура
+
+| Что | Где | Зачем |
+|---|---|---|
+| Посадочные городов | `frontend-next/app/padel-korty/[city]` | 79 городов, H1 «Падел-корты в Москве», интро из данных, `ItemList` + `CollectionPage` |
+| Хаб городов | `frontend-next/app/padel-korty` | ссылочная структура, «город → клубы» |
+| Слаги городов | `backend/src/modules/cities/city-slug.ts` | единственный источник транслита (`Санкт-Петербург → sankt-peterburg`) |
+| Агрегаты | `GET /cities` | количество клубов, диапазон цен, `indexable` (1 клуб → `noindex`) |
+| Редиректы | `app/courts/page.tsx` | `/courts?city=Москва` → 308 `/padel-korty/moskva` |
+| Падежи | `frontend-next/src/lib/city-cases.ts` | «в Волгограде», а не «в Волгоград» |
+| Markdown статей | `frontend-next/src/lib/markdown.ts` | `##`, `**` и списки рендерятся в h2/p/ul, а не выводятся текстом |
+
+Состояние проверяется в Яндекс.Вебмастере и Google Search Console; коды подтверждения
+прав задаются через `NEXT_PUBLIC_YANDEX_VERIFICATION` / `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION`.
 
 ## Данные и ручные задачи
 
@@ -126,6 +142,8 @@ npm run fill:prices -- --apply       # записать цены с источн
 npm run geocode:courts -- --apply    # догеокодить корты без координат
 npm run scrape:news                  # вручную запарсить новости
 npm run translate:news               # вручную перевести не переведённые статьи
+npm run normalize:cities             # dry-run: починить названия городов («Tюмень» → «Тюмень»)
+npm run normalize:cities -- --apply  # записать исправления
 ```
 
 Новости по расписанию: cron на сервере (`0 */4 * * *`) вызывает `scripts/cron-news.sh` → парсинг RSS → перевод через DeepSeek → публикация.
