@@ -25,6 +25,22 @@ const unbounded = Unbounded({
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://padel-russia.online";
 
+/**
+ * Метатеги подтверждения прав в Google Search Console и Яндекс.Вебмастере.
+ * Коды берутся из окружения; при пустых значениях ничего не рендерится.
+ */
+function buildVerification(): Metadata["verification"] {
+  const google = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION;
+  const yandex = process.env.NEXT_PUBLIC_YANDEX_VERIFICATION;
+
+  if (!google && !yandex) return undefined;
+
+  return {
+    ...(google ? { google } : {}),
+    ...(yandex ? { yandex } : {}),
+  };
+}
+
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
@@ -83,6 +99,9 @@ export const metadata: Metadata = {
       "max-snippet": -1,
     },
   },
+  // Подтверждение прав в панелях вебмастера. Коды приходят из окружения,
+  // чтобы не хардкодить их в репозитории: пустые значения не рендерятся.
+  verification: buildVerification(),
   icons: {
     icon: [
       { url: "/favicon.svg", type: "image/svg+xml" },

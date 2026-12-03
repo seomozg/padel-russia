@@ -7,10 +7,11 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        disallow: ["/admin"],
+        // /api/* — JSON бэкенда, /admin — служебная панель:
+        // в индексе им не место, краулинговый бюджет тоже не бесконечный
+        disallow: ["/api/", "/admin"],
       },
     ],
     sitemap: `${siteUrl}/sitemap.xml`,
-    host: siteUrl,
   };
 }

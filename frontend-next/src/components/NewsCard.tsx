@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Calendar, Clock, ArrowRight } from "lucide-react";
-import { Article } from "@/lib/api";
+import { ArticleListItem } from "@/lib/api";
 
 const CATEGORY_COLORS: Record<string, string> = {
   "Тренды": "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300",
@@ -11,7 +11,7 @@ const CATEGORY_COLORS: Record<string, string> = {
 };
 
 interface NewsCardProps {
-  article: Article;
+  article: ArticleListItem;
   featured?: boolean;
 }
 

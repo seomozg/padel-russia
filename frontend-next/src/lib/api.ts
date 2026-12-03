@@ -26,6 +26,8 @@ export interface Court {
   reviews: Review[];
   coordinates: { lat: number; lng: number } | null;
   tags: string[] | null;
+  /** Первоисточник данных о клубе — используется в sameAs разметки. */
+  sourceUrl?: string | null;
   createdAt: string;
   updatedAt: string;
   _count?: { reviews: number };
@@ -62,6 +64,22 @@ export interface Article {
   published: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Статья без content — формат GET /articles?fields=list (листинги и карточки). */
+export type ArticleListItem = Omit<Article, "content">;
+
+/** Агрегат по городу из GET /cities (backend/src/modules/cities). */
+export interface CitySummary {
+  city: string;
+  slug: string;
+  count: number;
+  minPrice: number | null;
+  maxPrice: number | null;
+  types: string[];
+  updatedAt: string;
+  /** false — в городе 1 клуб, страницу закрываем от индексации (тонкий контент). */
+  indexable: boolean;
 }
 
 class ApiClient {
@@ -132,6 +150,11 @@ class ApiClient {
     return this.request<Court>(`/courts/${slug}`);
   }
 
+  /** Агрегаты по городам — для посадочных страниц /padel-korty и sitemap. */
+  async getCities(): Promise<CitySummary[]> {
+    return this.request<CitySummary[]>('/cities');
+  }
+
   async createCourt(data: Omit<Court, "id" | "createdAt" | "updatedAt" | "reviews">): Promise<Court> {
     return this.request<Court>("/courts", {
       method: "POST",
@@ -174,13 +197,29 @@ class ApiClient {
   async getArticles(params?: {
     category?: string;
     limit?: number;
+    offset?: number;
   }): Promise<Article[]> {
     const searchParams = new URLSearchParams();
     if (params?.category) searchParams.set('category', params.category);
     if (params?.limit) searchParams.set('limit', params.limit.toString());
+    if (params?.offset) searchParams.set('offset', params.offset.toString());
 
     const query = searchParams.toString();
     return this.request<Article[]>(`/articles${query ? `?${query}` : ''}`);
+  }
+
+  /** Список статей без content — для листингов и карточек. */
+  async getArticleList(params?: {
+    category?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<ArticleListItem[]> {
+    const searchParams = new URLSearchParams({ fields: 'list' });
+    if (params?.category) searchParams.set('category', params.category);
+    if (params?.limit) searchParams.set('limit', params.limit.toString());
+    if (params?.offset) searchParams.set('offset', params.offset.toString());
+
+    return this.request<ArticleListItem[]>(`/articles?${searchParams.toString()}`);
   }
 
   async getArticle(slug: string): Promise<Article> {

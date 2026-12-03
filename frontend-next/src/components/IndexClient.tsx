@@ -6,6 +6,7 @@ import { Search, ArrowRight } from "lucide-react";
 interface CityWithCount {
   name: string;
   count: number;
+  slug: string;
 }
 
 interface IndexClientProps {
@@ -21,10 +22,19 @@ export default function IndexClient({ cities }: IndexClientProps) {
   const [selectedCity, setSelectedCity] = useState("");
 
   const handleSearch = () => {
+    // Город живёт на посадочной странице /padel-korty/<slug>,
+    // свободный запрос — на /courts?search= (бэкенд понимает именно search, не q)
+    if (selectedCity) {
+      const city = cities.find((item) => item.name === selectedCity);
+      if (city) {
+        window.location.href = `/padel-korty/${city.slug}`;
+        return;
+      }
+    }
+
     const params = new URLSearchParams();
-    if (searchQuery) params.set("q", searchQuery);
-    if (selectedCity && selectedCity !== "Все города") params.set("city", selectedCity);
-    window.location.href = `/courts?${params.toString()}`;
+    if (searchQuery) params.set("search", searchQuery);
+    window.location.href = `/courts${params.toString() ? `?${params.toString()}` : ""}`;
   };
 
   return (

@@ -2,9 +2,11 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Search, SlidersHorizontal, MapPin, X, Loader2 } from "lucide-react";
 import { Court } from "@/lib/api";
 import CourtCard from "@/components/CourtCard";
+import { courtsWord } from "@/lib/plural";
 
 const TYPES = [
   { value: "", label: "Все типы" },
@@ -22,27 +24,27 @@ const SORT_OPTIONS = [
 
 interface CourtsClientProps {
   initialCourts: Court[];
-  citiesWithCount: { name: string; count: number }[];
-  initialCity: string;
+  citiesWithCount: { name: string; count: number; slug: string }[];
   initialType: string;
   initialSort: string;
   initialSearch: string;
+  /** Сколько кортов всего с учётом фильтров (страница показывает часть). */
+  totalCount?: number;
 }
 
 export default function CourtsClient({
   initialCourts = [],
   citiesWithCount = [],
-  initialCity = "",
   initialType = "",
   initialSort = "rating",
   initialSearch = "",
+  totalCount,
 }: CourtsClientProps) {
   const router = useRouter();
 
   const [courts, setCourts] = useState<Court[]>(initialCourts ?? []);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState(initialSearch ?? "");
-  const [city, setCity] = useState(initialCity ?? "");
   const [type, setType] = useState(initialType ?? "");
   const [sort, setSort] = useState(initialSort ?? "rating");
   const [showFilters, setShowFilters] = useState(false);
@@ -54,9 +56,8 @@ export default function CourtsClient({
   }, [initialCourts]);
 
   // Update URL on filter change → triggers SSR navigation
-  const updateUrl = (newCity: string, newType: string, newSort: string, newSearch: string) => {
+  const updateUrl = (newType: string, newSort: string, newSearch: string) => {
     const params = new URLSearchParams();
-    if (newCity) params.set("city", newCity);
     if (newType) params.set("type", newType);
     if (newSort && newSort !== "rating") params.set("sort", newSort);
     if (newSearch) params.set("search", newSearch);
@@ -65,44 +66,39 @@ export default function CourtsClient({
     router.push(`/courts${query ? `?${query}` : ""}`, { scroll: false });
   };
 
-  const handleCityChange = (newCity: string) => {
-    setCity(newCity);
-    updateUrl(newCity, type, sort, search);
-  };
-
   const handleTypeChange = (newType: string) => {
     setType(newType);
-    updateUrl(city, newType, sort, search);
+    updateUrl(newType, sort, search);
   };
 
   const handleSortChange = (newSort: string) => {
     setSort(newSort);
-    updateUrl(city, type, newSort, search);
+    updateUrl(type, newSort, search);
   };
 
   const handleSearchChange = (value: string) => {
     setSearch(value);
-    updateUrl(city, type, sort, value);
+    updateUrl(type, sort, value);
   };
 
   const resetFilters = () => {
-    setCity("");
     setType("");
     setSearch("");
     setSort("rating");
     router.push("/courts", { scroll: false });
   };
 
-  const hasFilters = city !== "" || type !== "" || search !== "";
+  const hasFilters = type !== "" || search !== "";
+  const total = totalCount ?? courts.length;
 
   return (
     <>
       {/* Header */}
       <div className="bg-card border-b border-border">
         <div className="container mx-auto px-4 py-8">
-          <h1 className="font-display font-bold text-3xl mb-2">Каталог кортов</h1>
+          <h1 className="font-display font-bold text-3xl mb-2">Падел-корты России</h1>
           <p className="text-muted-foreground">
-            {loading ? "Загрузка..." : `Найдено ${courts.length} кортов по всей России`}
+            {loading ? "Загрузка..." : `Найдено ${total} ${courtsWord(total)} по всей России`}
           </p>
 
           {/* Search bar */}
@@ -165,32 +161,25 @@ export default function CourtsClient({
           )}
         </div>
 
-        {/* City chips */}
+        {/* City chips — ссылки на посадочные страницы городов (краулятся) */}
         <div className="container mx-auto px-4 pb-4">
           <div className="flex flex-wrap gap-2 pb-2">
-            <button
-              onClick={() => handleCityChange("")}
-              className={`shrink-0 flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium transition-all whitespace-nowrap ${
-                city === ""
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-muted text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-              }`}
+            <Link
+              href="/courts"
+              className="shrink-0 flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium bg-primary text-primary-foreground whitespace-nowrap"
             >
               Все города
-            </button>
+            </Link>
             {citiesWithCount.map((c) => (
-              <button
-                key={c.name}
-                onClick={() => handleCityChange(c.name)}
-                className={`shrink-0 flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium transition-all whitespace-nowrap ${
-                  city === c.name
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-muted text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-                }`}
+              <Link
+                key={c.slug}
+                href={`/padel-korty/${c.slug}`}
+                prefetch={false}
+                className="shrink-0 flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium transition-all whitespace-nowrap bg-muted text-muted-foreground hover:bg-accent hover:text-accent-foreground"
               >
                 <MapPin size={12} />
                 {c.name}
-              </button>
+              </Link>
             ))}
           </div>
         </div>

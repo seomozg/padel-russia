@@ -1,20 +1,27 @@
 "use client";
 
 import { useState } from "react";
-import { Search, Tag, Loader2 } from "lucide-react";
-import { Article } from "@/lib/api";
+import { Search, Tag } from "lucide-react";
+import { ArticleListItem } from "@/lib/api";
 import NewsCard from "@/components/NewsCard";
 
 const CATEGORIES = ["Все", "Тренды", "Турниры", "Советы", "Начинающим", "Новости клубов"];
 
+/** Сколько карточек показываем сразу: остальные — по кнопке «Показать ещё». */
+const PAGE_SIZE = 24;
+
 interface NewsClientProps {
-  initialArticles: Article[];
+  initialArticles: ArticleListItem[];
+  initialCategory?: string;
 }
 
-export default function NewsClient({ initialArticles }: NewsClientProps) {
-  const [category, setCategory] = useState("Все");
+export default function NewsClient({ initialArticles, initialCategory = "Все" }: NewsClientProps) {
+  const [category, setCategory] = useState(
+    CATEGORIES.includes(initialCategory) ? initialCategory : "Все"
+  );
   const [search, setSearch] = useState("");
-  const [articles] = useState<Article[]>(initialArticles);
+  const [articles] = useState<ArticleListItem[]>(initialArticles);
+  const [visible, setVisible] = useState(PAGE_SIZE);
 
   const filtered = articles.filter((a) => {
     const matchCat = category === "Все" || a.category === category;
@@ -22,7 +29,14 @@ export default function NewsClient({ initialArticles }: NewsClientProps) {
     return matchCat && matchSearch;
   });
 
-  const [featured, ...rest] = filtered;
+  const shown = filtered.slice(0, visible);
+  const [featured, ...rest] = shown;
+  const hasMore = filtered.length > shown.length;
+
+  const selectCategory = (next: string) => {
+    setCategory(next);
+    setVisible(PAGE_SIZE);
+  };
 
   return (
     <>
@@ -39,7 +53,10 @@ export default function NewsClient({ initialArticles }: NewsClientProps) {
               type="text"
               placeholder="Поиск статей..."
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setVisible(PAGE_SIZE);
+              }}
               className="w-full pl-10 pr-4 py-3 bg-background border border-border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
             />
           </div>
@@ -49,7 +66,7 @@ export default function NewsClient({ initialArticles }: NewsClientProps) {
             {CATEGORIES.map((cat) => (
               <button
                 key={cat}
-                onClick={() => setCategory(cat)}
+                onClick={() => selectCategory(cat)}
                 className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium transition-all ${
                   category === cat
                     ? "bg-primary text-primary-foreground"
@@ -88,6 +105,20 @@ export default function NewsClient({ initialArticles }: NewsClientProps) {
                     <NewsCard article={article} />
                   </div>
                 ))}
+              </div>
+            )}
+
+            {hasMore && (
+              <div className="text-center mt-10">
+                <button
+                  onClick={() => setVisible(visible + PAGE_SIZE)}
+                  className="px-6 py-3 bg-primary text-primary-foreground rounded-xl font-semibold hover:bg-primary/90 transition-colors"
+                >
+                  Показать ещё
+                </button>
+                <p className="text-xs text-muted-foreground mt-3">
+                  Показано {shown.length} из {filtered.length}
+                </p>
               </div>
             )}
           </>

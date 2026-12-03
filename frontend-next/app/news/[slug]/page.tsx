@@ -5,6 +5,8 @@ import { ArrowLeft, Calendar, Clock, Share2 } from "lucide-react";
 import { api, Article } from "@/lib/api";
 import JsonLd from "@/components/JsonLd";
 import Breadcrumbs, { breadcrumbJsonLd } from "@/components/Breadcrumbs";
+import { markdownToHtml, markdownToPlainText } from "@/lib/markdown";
+import { buildDescription, truncate } from "@/lib/seo";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://padel-russia.online";
 
@@ -34,8 +36,12 @@ export async function generateMetadata({
 
   if (!article) return {};
 
-  const title = article.title;
-  const description = article.excerpt?.substring(0, 155) || article.title;
+  // В БД 105 из 161 заголовков длиннее 70 символов — обрезаем по границе слова
+  const title = truncate(article.title, 60);
+  const description = buildDescription([
+    article.excerpt ? truncate(markdownToPlainText(article.excerpt), 120) : null,
+    markdownToPlainText(article.content),
+  ]);
 
   return {
     title,
@@ -74,9 +80,10 @@ export default async function ArticleDetailPage({ params }: ArticleDetailPagePro
   const articleJsonLd = {
     "@context": "https://schema.org",
     "@type": "Article",
-    headline: article.title,
-    description: article.excerpt,
-    image: article.image,
+    "@id": `${siteUrl}/news/${article.slug}#article`,
+    headline: truncate(article.title, 110),
+    description: truncate(markdownToPlainText(article.excerpt), 200),
+    image: article.image ? [article.image] : undefined,
     datePublished: new Date(article.createdAt).toISOString(),
     dateModified: new Date(article.updatedAt).toISOString(),
     author: {
@@ -87,16 +94,30 @@ export default async function ArticleDetailPage({ params }: ArticleDetailPagePro
       "@type": "Organization",
       name: "PadelRussia",
       url: siteUrl,
+      // Без logo Google не показывает расширенный сниппет статьи
+      logo: {
+        "@type": "ImageObject",
+        url: `${siteUrl}/og-image.png`,
+        width: 1200,
+        height: 630,
+      },
+    },
+    mainEntityOfPage: {
+      "@type": "WebPage",
+      "@id": `${siteUrl}/news/${article.slug}`,
     },
     articleSection: article.category,
+    inLanguage: "ru-RU",
+    isAccessibleForFree: true,
     url: `${siteUrl}/news/${article.slug}`,
   };
 
   // JSON-LD: BreadcrumbList
+  // Категория ведёт на /news?category=… — это листинг, а не дубль крошки «Новости»
   const breadcrumbs = [
     { label: "Главная", href: "/" },
     { label: "Новости", href: "/news" },
-    { label: article.category, href: "/news" },
+    { label: article.category, href: `/news?category=${encodeURIComponent(article.category)}` },
     { label: article.title },
   ];
 
@@ -110,6 +131,8 @@ export default async function ArticleDetailPage({ params }: ArticleDetailPagePro
           <img
             src={article.image || "/images/news/placeholder.svg"}
             alt={article.title}
+            width={1200}
+            height={600}
             className="w-full h-full object-cover"
           />
           <div className="absolute inset-0 hero-overlay" />
@@ -168,15 +191,14 @@ export default async function ArticleDetailPage({ params }: ArticleDetailPagePro
 
             {/* Excerpt */}
             <div className="text-xl text-muted-foreground leading-relaxed mb-8 font-medium">
-              {article.excerpt}
+              {markdownToPlainText(article.excerpt)}
             </div>
 
-            {/* Content */}
-            <div className="prose prose-lg max-w-none dark:prose-invert">
-              <div className="whitespace-pre-line leading-relaxed">
-                {article.content}
-              </div>
-            </div>
+            {/* Content: markdown из БД рендерится в h2/p/ul, а не выводится как текст */}
+            <div
+              className="prose prose-lg max-w-none dark:prose-invert prose-headings:font-display prose-headings:text-foreground prose-p:text-muted-foreground prose-li:text-muted-foreground prose-a:text-primary"
+              dangerouslySetInnerHTML={{ __html: markdownToHtml(article.content) }}
+            />
 
             {/* Category */}
             <div className="mt-12 pt-8 border-t border-border">

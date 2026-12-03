@@ -1,27 +1,58 @@
 import type { Metadata } from "next";
-import { api, Article } from "@/lib/api";
+import { api, ArticleListItem } from "@/lib/api";
 import NewsClient from "@/components/NewsClient";
+import Breadcrumbs, { breadcrumbJsonLd } from "@/components/Breadcrumbs";
+import JsonLd from "@/components/JsonLd";
+
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://padel-russia.online";
 
 export const metadata: Metadata = {
-  title: "Новости падела",
+  title: "Новости и статьи о паделе",
   description:
-    "Статьи и новости о падел-теннисе в России и мире. Турниры, советы, тренды, начинающим, новости клубов.",
+    "Статьи и новости о падел-теннисе в России и мире: турниры, советы, тренды, материалы для начинающих и новости клубов.",
   alternates: { canonical: "/news" },
 };
 
-export default async function NewsPage() {
-  let articles: Article[] = [];
+interface NewsPageProps {
+  searchParams: { category?: string };
+}
+
+export default async function NewsPage({ searchParams }: NewsPageProps) {
+  let articles: ArticleListItem[] = [];
 
   try {
-    articles = await api.getArticles();
+    // fields=list — без content: 161 статья весит ~40 КБ вместо ~500 КБ.
+    // Раньше /news показывал только 10 статей (limit по умолчанию на бэкенде).
+    articles = await api.getArticleList({ limit: 1000 });
   } catch (error) {
     console.error("Failed to load articles:", error);
   }
 
+  const breadcrumbs = [{ label: "Главная", href: "/" }, { label: "Новости" }];
+
+  const collectionJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: "Новости и статьи о паделе",
+    url: `${siteUrl}/news`,
+    description:
+      "Статьи и новости о падел-теннисе в России и мире: турниры, советы, тренды, начинающим, новости клубов.",
+    inLanguage: "ru-RU",
+    isPartOf: { "@type": "WebSite", name: "PadelRussia", url: siteUrl },
+  };
+
   return (
     <div className="min-h-screen bg-background">
+      <JsonLd data={collectionJsonLd} />
+      <JsonLd data={breadcrumbJsonLd(breadcrumbs)} />
       <div className="pt-20">
-        <NewsClient initialArticles={articles} />
+        <div className="container mx-auto px-4 pt-4">
+          <Breadcrumbs items={breadcrumbs} />
+        </div>
+        <NewsClient
+          initialArticles={articles}
+          initialCategory={searchParams.category || "Все"}
+        />
       </div>
     </div>
   );

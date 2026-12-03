@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { MapPin, ArrowRight } from "lucide-react";
-import { api, Court, Article } from "@/lib/api";
+import { api, Court, Article, CitySummary } from "@/lib/api";
 import CourtCard from "@/components/CourtCard";
 import NewsCard from "@/components/NewsCard";
 import JsonLd from "@/components/JsonLd";
@@ -43,26 +43,27 @@ export default async function IndexPage() {
   // Серверный fetch данных (SSR)
   let courts: Court[] = [];
   let articles: Article[] = [];
+  let citySummaries: CitySummary[] = [];
 
   try {
-    [courts, articles] = await Promise.all([
+    [courts, articles, citySummaries] = await Promise.all([
       api.getCourts({ sort: "rating" }),
       api.getArticles({ limit: 3 }),
+      api.getCities().catch(() => [] as CitySummary[]),
     ]);
   } catch (error) {
     console.error("Failed to load data:", error);
   }
 
-  const cities = [...new Set(courts.map((c) => c.city))];
-  const citiesWithCount = cities
-    .map((city) => ({
-      name: city,
-      count: courts.filter((c) => c.city === city).length,
-    }))
-    .sort((a, b) => b.count - a.count);
+  // Города берём из агрегата /cities — там канонические имена, слаги и счётчики
+  const citiesWithCount = citySummaries.map((city) => ({
+    name: city.city,
+    count: city.count,
+    slug: city.slug,
+  }));
 
-  const totalCourts = courts.length;
-  const totalCities = cities.length;
+  const totalCourts = citySummaries.reduce((sum, city) => sum + city.count, 0) || courts.length;
+  const totalCities = citySummaries.length;
   const topCourts = [...courts].sort((a, b) => b.rating - a.rating).slice(0, 6);
   const latestNews = articles.slice(0, 3);
 
@@ -172,12 +173,15 @@ export default async function IndexPage() {
                 География
               </p>
               <h2 className="font-display font-bold text-3xl md:text-4xl">Корты по городам</h2>
+              <p className="text-muted-foreground mt-2">
+                {totalCities} городов России — от Москвы и Санкт-Петербурга до Сукко и Южно-Сахалинска.
+              </p>
             </div>
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
               {citiesWithCount.map((city, i) => (
                 <Link
-                  key={city.name}
-                  href={`/courts?city=${encodeURIComponent(city.name)}`}
+                  key={city.slug}
+                  href={`/padel-korty/${city.slug}`}
                   className="group p-4 bg-card rounded-xl border border-border hover:border-primary hover:bg-primary hover:text-primary-foreground transition-all duration-300 text-center animate-fade-up"
                   style={{ animationDelay: `${i * 0.07}s` }}
                 >

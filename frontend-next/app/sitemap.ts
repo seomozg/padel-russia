@@ -27,42 +27,119 @@ async function fetchArticles(): Promise<{ slug: string; updatedAt: string }[]> {
   }
 }
 
+interface CityEntry {
+  city: string;
+  slug: string;
+  updatedAt: string;
+  indexable: boolean;
+}
+
+async function fetchCities(): Promise<CityEntry[]> {
+  try {
+    const res = await fetch(`${backendUrl}/cities`, { cache: 'no-store' });
+    if (!res.ok) return [];
+    const cities = await res.json();
+    return cities.map((c: any) => ({
+      city: c.city,
+      slug: c.slug,
+      updatedAt: c.updatedAt,
+      indexable: Boolean(c.indexable),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+/** Самая свежая дата из набора — lastmod для листингов и главной. */
+function latestDate(dates: string[], fallback: Date): Date {
+  const timestamps = dates
+    .map((value) => new Date(value).getTime())
+    .filter((value) => Number.isFinite(value));
+
+  return timestamps.length > 0 ? new Date(Math.max(...timestamps)) : fallback;
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [courts, articles] = await Promise.all([fetchCourts(), fetchArticles()]);
+  const [courts, articles, cities] = await Promise.all([
+    fetchCourts(),
+    fetchArticles(),
+    fetchCities(),
+  ]);
+
+  const fallback = new Date();
+  const courtsUpdated = latestDate(courts.map((court) => court.updatedAt), fallback);
+  const articlesUpdated = latestDate(articles.map((article) => article.updatedAt), fallback);
+  // Города без дат (пустая БД) не должны превращаться в «обновлено сейчас» —
+  // иначе Google перестаёт доверять lastmod.
+  const citiesUpdated = latestDate(cities.map((city) => city.updatedAt), courtsUpdated);
 
   const staticPages: MetadataRoute.Sitemap = [
     {
       url: `${siteUrl}/`,
-      lastModified: new Date(),
+      lastModified: courtsUpdated,
       changeFrequency: "daily",
       priority: 1.0,
     },
     {
       url: `${siteUrl}/courts`,
-      lastModified: new Date(),
+      lastModified: courtsUpdated,
       changeFrequency: "daily",
       priority: 0.9,
     },
     {
-      url: `${siteUrl}/map`,
-      lastModified: new Date(),
+      url: `${siteUrl}/padel-korty`,
+      lastModified: citiesUpdated,
       changeFrequency: "weekly",
-      priority: 0.7,
+      priority: 0.9,
     },
     {
       url: `${siteUrl}/news`,
-      lastModified: new Date(),
+      lastModified: articlesUpdated,
       changeFrequency: "daily",
       priority: 0.8,
     },
+    {
+      url: `${siteUrl}/map`,
+      lastModified: courtsUpdated,
+      changeFrequency: "weekly",
+      priority: 0.6,
+    },
+    {
+      url: `${siteUrl}/about`,
+      lastModified: courtsUpdated,
+      changeFrequency: "monthly",
+      priority: 0.3,
+    },
+    {
+      url: `${siteUrl}/contacts`,
+      lastModified: courtsUpdated,
+      changeFrequency: "monthly",
+      priority: 0.3,
+    },
+    {
+      url: `${siteUrl}/privacy`,
+      lastModified: courtsUpdated,
+      changeFrequency: "yearly",
+      priority: 0.2,
+    },
   ];
+
+  // Города с одним клубом отдают noindex — в sitemap им не место
+  const cityPages: MetadataRoute.Sitemap = cities
+    .filter((city) => city.indexable)
+    .map((city) => ({
+      url: `${siteUrl}/padel-korty/${city.slug}`,
+      lastModified: new Date(city.updatedAt),
+      changeFrequency: "weekly" as const,
+      priority: 0.8,
+    }));
 
   const courtPages: MetadataRoute.Sitemap = courts.map((court) => ({
     // slugs с кириллицей должны быть percent-encoded по спецификации sitemap
     url: `${siteUrl}/courts/${encodeURIComponent(court.slug)}`,
     lastModified: new Date(court.updatedAt),
     changeFrequency: "weekly" as const,
-    priority: 0.8,
+    priority: 0.7,
   }));
 
   const articlePages: MetadataRoute.Sitemap = articles.map((article) => ({
@@ -72,5 +149,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.6,
   }));
 
-  return [...staticPages, ...courtPages, ...articlePages];
+  return [...staticPages, ...cityPages, ...courtPages, ...articlePages];
 }

@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { MapPin, Star, Heart, Users } from "lucide-react";
 import { Court } from "@/lib/api";
+import { cityIn } from "@/lib/city-cases";
+import { courtsWord } from "@/lib/plural";
 import { useState } from "react";
 
 const AMENITY_ICONS: Record<string, string> = {
@@ -32,6 +34,10 @@ export default function CourtCard({ court }: CourtCardProps) {
   const [liked, setLiked] = useState(false);
   const [likes, setLikes] = useState(court.likes);
 
+  // Рейтинг без отзывов не показываем: «★ 0.0 (0)» отпугивает пользователей
+  // и не даёт валидного aggregateRating в разметке.
+  const hasRating = court.reviewCount > 0 && court.rating > 0;
+
   const handleLike = (e: React.MouseEvent) => {
     e.preventDefault();
     setLiked(!liked);
@@ -39,30 +45,23 @@ export default function CourtCard({ court }: CourtCardProps) {
   };
 
   return (
-    <Link href={`/courts/${court.slug}`} className="block group">
+    // Кнопка «лайк» — сосед ссылки, а не вложенный в неё <button>:
+    // интерактивный элемент внутри <a> — невалидный HTML.
+    <div className="relative h-full">
+      <Link href={`/courts/${court.slug}`} className="block group h-full">
       <div className="card-sport overflow-hidden h-full flex flex-col">
         {/* Image */}
         <div className="relative aspect-[4/3] overflow-hidden">
           <img
             src={court.image || "/images/court-placeholder.svg"}
-            alt={`${court.name} — падел-корт в ${court.city}`}
+            alt={`${court.name} — падел-корт ${cityIn(court.city)}`}
+            width={400}
+            height={300}
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
             loading="lazy"
           />
           {/* Overlay */}
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-
-          {/* Like button */}
-          <button
-            onClick={handleLike}
-            className={`absolute top-3 right-3 w-9 h-9 rounded-full flex items-center justify-center transition-all backdrop-blur-sm ${
-              liked
-                ? "bg-red-500 text-white"
-                : "bg-white/80 text-muted-foreground hover:bg-white hover:text-red-500"
-            }`}
-          >
-            <Heart size={16} fill={liked ? "currentColor" : "none"} />
-          </button>
 
           {/* Type badge */}
           <div className="absolute top-3 left-3">
@@ -95,11 +94,15 @@ export default function CourtCard({ court }: CourtCardProps) {
             <h3 className="font-display font-semibold text-base leading-tight group-hover:text-primary transition-colors">
               {court.name}
             </h3>
-            <div className="flex items-center gap-1 shrink-0">
-              <Star size={14} className="fill-yellow-400 text-yellow-400" />
-              <span className="text-sm font-semibold">{court.rating}</span>
-              <span className="text-xs text-muted-foreground">({court.reviewCount})</span>
-            </div>
+            {hasRating ? (
+              <div className="flex items-center gap-1 shrink-0">
+                <Star size={14} className="fill-yellow-400 text-yellow-400" />
+                <span className="text-sm font-semibold">{court.rating.toFixed(1)}</span>
+                <span className="text-xs text-muted-foreground">({court.reviewCount})</span>
+              </div>
+            ) : (
+              <span className="text-xs text-muted-foreground shrink-0">нет отзывов</span>
+            )}
           </div>
 
           <div className="flex items-center gap-1 text-muted-foreground text-sm mb-3">
@@ -135,7 +138,7 @@ export default function CourtCard({ court }: CourtCardProps) {
             <div className="flex items-center gap-3 text-muted-foreground">
               <span className="flex items-center gap-1 text-xs">
                 <Users size={12} />
-                {court.courtsCount} {court.courtsCount === 1 ? "корт" : court.courtsCount < 5 ? "корта" : "кортов"}
+                {court.courtsCount} {courtsWord(court.courtsCount)}
               </span>
               <span className="flex items-center gap-1 text-xs">
                 <Heart size={12} fill={liked ? "red" : "none"} className={liked ? "text-red-500" : ""} />
@@ -145,6 +148,21 @@ export default function CourtCard({ court }: CourtCardProps) {
           </div>
         </div>
       </div>
-    </Link>
+      </Link>
+
+      <button
+        type="button"
+        onClick={handleLike}
+        aria-label={liked ? "Убрать лайк" : "Поставить лайк"}
+        aria-pressed={liked}
+        className={`absolute top-3 right-3 w-9 h-9 rounded-full flex items-center justify-center transition-all backdrop-blur-sm ${
+          liked
+            ? "bg-red-500 text-white"
+            : "bg-white/80 text-muted-foreground hover:bg-white hover:text-red-500"
+        }`}
+      >
+        <Heart size={16} fill={liked ? "currentColor" : "none"} />
+      </button>
+    </div>
   );
 }
