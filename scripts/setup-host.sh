@@ -59,8 +59,20 @@ printf '[Service]\nExecStartPost=/usr/bin/chmod o+x /var/lib/docker\n' \
 chmod o+x /var/lib/docker
 systemctl daemon-reload
 
+echo '== 4/4 сторож контейнеров (cron, раз в минуту) =='
+# 24.12.2026 хост поймал OOM → упал dockerd → контейнеры, завершившиеся при
+# мёртвом демоне, не поднялись (restart-политика к ним не применяется).
+# Сторож поднимает ТОЛЬКО контейнеры padel-russia, соседние проекты не трогает.
+cat > /etc/cron.d/padel-watchdog <<'CRON'
+# Сторож контейнеров padel-russia: раз в минуту поднимает остановленные.
+* * * * * root bash /opt/padel-russia/scripts/watchdog.sh
+CRON
+chmod 644 /etc/cron.d/padel-watchdog
+chmod +x /opt/padel-russia/scripts/watchdog.sh 2>/dev/null || true
+
 echo '== VERIFY =='
 docker --version
 docker compose version
 swapon --show || true
 ls -ld /var/lib/docker
+cat /etc/cron.d/padel-watchdog

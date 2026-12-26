@@ -30,6 +30,14 @@ services:
       - db-data:/app/data
       - images-data:/app/public/images
     restart: unless-stopped
+    # Хост общий (4 ГБ RAM, соседние проекты): ограничиваем себя, чтобы при
+    # утечке памяти cgroup-OOM убил только наш контейнер, а не весь хост
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     networks:
       - padel-network
 
@@ -56,6 +64,13 @@ services:
     volumes:
       - images-data:/app/public/images
     restart: unless-stopped
+    # Next.js SSR держит больше памяти, чем backend, но всё равно ограничен
+    mem_limit: 768m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     networks:
       - padel-network
 
