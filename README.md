@@ -103,6 +103,12 @@ nginx слушает 80/443, TLS — Let's Encrypt (`/etc/letsencrypt`). Дет�
   `DEEPSEEK_API_KEY`.
 - **Аккаунт**: `POST /auth/register` (учётки роль-системы нет); креды для админки —
   `/root/padel-admin-credentials.txt` на сервере (mode 600).
+- **Живучесть**: `scripts/watchdog.sh` (cron `/etc/cron.d/padel-watchdog`, раз в минуту)
+  поднимает только контейнеры `padel-russia`, если они остановлены. Нужен потому, что
+  24.12.2026 хост (4 ГБ RAM, соседние проекты) поймал OOM → упал dockerd, и Docker не
+  применил `restart: unless-stopped` к контейнерам, завершившимся при мёртвом демоне.
+  В compose заданы `mem_limit` (backend 512m, frontend 768m) и ротация логов
+  (`json-file`, 10m × 3), чтобы при утечке памяти страдал только наш контейнер.
 
 ## Тесты
 
