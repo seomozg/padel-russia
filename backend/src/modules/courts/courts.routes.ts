@@ -1,6 +1,7 @@
 import express from 'express';
 import { prisma } from '../../config/database';
 import { cacheMiddleware, invalidateCache } from '../../middleware/cache';
+import { findUniqueSlugMatch } from './slug-match';
 
 const router = express.Router();
 
@@ -101,6 +102,34 @@ router.get('/:slug', async (req, res) => {
     };
 
     res.json(transformedCourt);
+  } catch (error) {
+    res.status(500).json({ message: 'Internal server error' });
+  }
+});
+
+// GET /courts/:slug/redirect — актуальный слаг по устаревшей ссылке.
+// Нужен, чтобы старые URL из индекса (слаги менялись при переезде БД)
+// отдавали 301, а не 404. Неоднозначные совпадения не угадываем.
+router.get('/:slug/redirect', async (req, res) => {
+  try {
+    const requested = req.params.slug;
+    const base = requested.replace(/-+$/, '');
+    if (!base) {
+      return res.status(404).json({ message: 'Court not found' });
+    }
+
+    const candidates = await prisma.court.findMany({
+      where: { OR: [{ slug: base }, { slug: { startsWith: `${base}-` } }] },
+      select: { slug: true },
+      take: 2,
+    });
+
+    const match = findUniqueSlugMatch(requested, candidates.map((item) => item.slug));
+    if (!match || match === requested) {
+      return res.status(404).json({ message: 'Court not found' });
+    }
+
+    res.json({ slug: match });
   } catch (error) {
     res.status(500).json({ message: 'Internal server error' });
   }

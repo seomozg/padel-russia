@@ -209,6 +209,22 @@ export class ApiClient {
     return this.request<Court>(`/courts/${slug}`);
   }
 
+  /**
+   * Актуальный слаг по устаревшей ссылке (при переезде БД слаги клубов стали
+   * длиннее: buenos-padel → buenos-padel-тверь). null — совпадения нет или оно
+   * неоднозначное: страница честно останется 404.
+   */
+  async findCourtSlugRedirect(slug: string): Promise<string | null> {
+    try {
+      const data = await this.request<{ slug: string }>(
+        `/courts/${encodeURIComponent(slug)}/redirect`
+      );
+      return data?.slug ?? null;
+    } catch {
+      return null;
+    }
+  }
+
   /** Агрегаты по городам — для посадочных страниц /padel-korty и sitemap. */
   async getCities(): Promise<CitySummary[]> {
     return this.request<CitySummary[]>('/cities');

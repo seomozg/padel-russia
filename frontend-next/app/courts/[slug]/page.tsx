@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { cache } from "react";
@@ -25,13 +25,22 @@ interface CourtDetailPageProps {
  * notFound() — только при настоящем 404 от бэкенда. Любая другая ошибка
  * (429 от лимитера, 5xx, сеть) пробрасывается: Next отдаст 500, и краулер
  * не выбросит живую страницу из индекса, как это было при «catch → notFound».
+ *
+ * Устаревшие слаги (после переезда БД адреса клубов стали длиннее) получают
+ * 301 на актуальный адрес, если он определяется однозначно.
  */
 const loadCourt = cache(async (slug: string): Promise<Court> => {
   try {
     return await api.getCourt(slug);
   } catch (error) {
-    if (isNotFoundError(error)) notFound();
-    throw error;
+    if (!isNotFoundError(error)) throw error;
+
+    const actualSlug = await api.findCourtSlugRedirect(slug);
+    if (actualSlug && actualSlug !== slug) {
+      permanentRedirect(`/courts/${encodeURIComponent(actualSlug)}`);
+    }
+
+    notFound();
   }
 });
 
