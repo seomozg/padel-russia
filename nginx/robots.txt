@@ -1,0 +1,9 @@
+User-Agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin
+
+# Яндекс: utm-метки, yclid и from не создают новых URL в индексе
+Clean-param: utm_source&utm_medium&utm_campaign&utm_term&utm_content&yclid&from /
+
+Sitemap: https://padel-russia.online/sitemap.xml

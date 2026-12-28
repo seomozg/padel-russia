@@ -131,6 +131,11 @@ cd frontend-next && npx vitest run
 | Редиректы | `app/courts/page.tsx` | `/courts?city=Москва` → 308 `/padel-korty/moskva` |
 | Падежи | `frontend-next/src/lib/city-cases.ts` | «в Волгограде», а не «в Волгоград» |
 | Markdown статей | `frontend-next/src/lib/markdown.ts` | `##`, `**` и списки рендерятся в h2/p/ul, а не выводятся текстом |
+| Честные коды ответа | `frontend-next/src/lib/api.ts`, `app/error.tsx` | `notFound()` — только при 404 от бэкенда; 429/5xx → 3 попытки на SSR, затем 500 — краулер не выбрасывает живую страницу из индекса |
+| Лимиты API | `backend/src/middleware/rate-limit.ts` | SSR-запросы из Docker-сети не лимитируются; читающие — 600/5 мин на IP, мутации — 60/15 мин (`RATE_LIMIT_READ_MAX` / `RATE_LIMIT_WRITE_MAX`) |
+| robots.txt | `nginx/robots.txt` (статика) + `app/robots.ts` | 502 на robots.txt останавливает обход; `Clean-param` гасит utm/yclid |
+| sitemap.xml | `nginx/timeweb.conf` | `proxy_cache` 30 мин + `proxy_cache_use_stale` — перезапуск фронтенда не ломает обход |
+| Страница 5xx | `nginx/maintenance.html` | статичная заглушка с `Retry-After`, код ответа остаётся 5xx |
 
 Состояние проверяется в Яндекс.Вебмастере и Google Search Console; коды подтверждения
 прав задаются через `NEXT_PUBLIC_YANDEX_VERIFICATION` / `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION`.
