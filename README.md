@@ -129,6 +129,7 @@ cd frontend-next && npx vitest run
 | Слаги городов | `backend/src/modules/cities/city-slug.ts` | единственный источник транслита (`Санкт-Петербург → sankt-peterburg`) |
 | Агрегаты | `GET /cities` | количество клубов, диапазон цен, `indexable` (1 клуб → `noindex`) |
 | Редиректы | `app/courts/page.tsx` | `/courts?city=Москва` → 308 `/padel-korty/moskva` |
+| Устаревшие слаги | `backend/src/modules/courts/slug-match.ts` | старые адреса клубов (`buenos-padel`) → 301 на актуальный слаг, если совпадение однозначное |
 | Падежи | `frontend-next/src/lib/city-cases.ts` | «в Волгограде», а не «в Волгоград» |
 | Markdown статей | `frontend-next/src/lib/markdown.ts` | `##`, `**` и списки рендерятся в h2/p/ul, а не выводятся текстом |
 | Честные коды ответа | `frontend-next/src/lib/api.ts`, `app/error.tsx` | `notFound()` — только при 404 от бэкенда; 429/5xx → 3 попытки на SSR, затем 500 — краулер не выбрасывает живую страницу из индекса |
