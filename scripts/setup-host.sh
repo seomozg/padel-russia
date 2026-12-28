@@ -70,9 +70,20 @@ CRON
 chmod 644 /etc/cron.d/padel-watchdog
 chmod +x /opt/padel-russia/scripts/watchdog.sh 2>/dev/null || true
 
+echo '== 5/5 проверка страниц (cron, раз в 10 минут) =='
+# Ловит 404/429/5xx на ключевых URL — ровно тот сбой, что нашёл
+# отчёт seo-reports/2026-12-28 (краулеры получали ошибки, пользователь — нет).
+cat > /etc/cron.d/padel-health <<'CRON'
+# Проверка ключевых страниц padel-russia: сбои пишутся в /var/log/padel-health.log
+*/10 * * * * root bash /opt/padel-russia/scripts/health-check.sh
+CRON
+chmod 644 /etc/cron.d/padel-health
+chmod +x /opt/padel-russia/scripts/health-check.sh 2>/dev/null || true
+
 echo '== VERIFY =='
 docker --version
 docker compose version
 swapon --show || true
 ls -ld /var/lib/docker
 cat /etc/cron.d/padel-watchdog
+cat /etc/cron.d/padel-health
