@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { api, Court, CitySummary } from "@/lib/api";
+import { cache } from "react";
+import { api, Court, CitySummary, isNotFoundError } from "@/lib/api";
 import JsonLd from "@/components/JsonLd";
 import Breadcrumbs, { breadcrumbJsonLd } from "@/components/Breadcrumbs";
 import CourtCard from "@/components/CourtCard";
@@ -17,6 +18,23 @@ interface CourtDetailPageProps {
   params: { slug: string };
 }
 
+/**
+ * Корт нужен и в generateMetadata, и в самой странице: cache() схлопывает
+ * два обращения в один запрос к бэкенду.
+ *
+ * notFound() — только при настоящем 404 от бэкенда. Любая другая ошибка
+ * (429 от лимитера, 5xx, сеть) пробрасывается: Next отдаст 500, и краулер
+ * не выбросит живую страницу из индекса, как это было при «catch → notFound».
+ */
+const loadCourt = cache(async (slug: string): Promise<Court> => {
+  try {
+    return await api.getCourt(slug);
+  } catch (error) {
+    if (isNotFoundError(error)) notFound();
+    throw error;
+  }
+});
+
 /** Городская страница /padel-korty/<slug> — для хлебных крошек и перелинковки. */
 async function findCityPage(city: string): Promise<CitySummary | null> {
   try {
@@ -30,16 +48,7 @@ async function findCityPage(city: string): Promise<CitySummary | null> {
 export async function generateMetadata({
   params,
 }: CourtDetailPageProps): Promise<Metadata> {
-  const slug = params.slug;
-  let court: Court | null = null;
-
-  try {
-    court = await api.getCourt(slug);
-  } catch {
-    notFound();
-  }
-
-  if (!court) return {};
+  const court = await loadCourt(params.slug);
 
   const title = truncate(`${court.name} — падел-корт ${cityIn(court.city)}`, 60);
   const description = buildDescription([
@@ -71,15 +80,7 @@ export async function generateMetadata({
 }
 
 export default async function CourtDetailPage({ params }: CourtDetailPageProps) {
-  let court: Court | null = null;
-
-  try {
-    court = await api.getCourt(params.slug);
-  } catch {
-    notFound();
-  }
-
-  if (!court) notFound();
+  const court = await loadCourt(params.slug);
 
   const TYPE_LABELS: Record<string, string> = {
     indoor: "Крытый",
@@ -95,7 +96,7 @@ export default async function CourtDetailPage({ params }: CourtDetailPageProps) 
   ]);
 
   const cityHref = cityPage ? `/padel-korty/${cityPage.slug}` : "/padel-korty";
-  const otherCourts = cityCourts.filter((item) => item.id !== court!.id).slice(0, 3);
+  const otherCourts = cityCourts.filter((item) => item.id !== court.id).slice(0, 3);
 
   const priceValues = (court.prices ?? [])
     .flatMap((price) => [price.weekday, price.weekend])

@@ -82,14 +82,73 @@ export interface CitySummary {
   indexable: boolean;
 }
 
-class ApiClient {
+/** Статусы, при которых сбой временный и запрос имеет смысл повторить. */
+const RETRYABLE_STATUSES = new Set([429, 502, 503, 504]);
+
+/** Пауза перед повтором (мс): попытка №1 ждёт 200 мс, №2 — 400 мс. */
+const RETRY_DELAY_MS = 200;
+
+/** Всего попыток для серверных GET-запросов (1 запрос + 2 повтора). */
+const SERVER_ATTEMPTS = 3;
+
+/**
+ * Ошибка HTTP-запроса к бэкенду. Статус нужен вызывающему коду, чтобы
+ * отличить «такой страницы нет» (404 → notFound) от «сервис прилёг»
+ * (429/5xx → 500: краулер вернётся позже, страница не выпадет из индекса).
+ */
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+/** true — бэкенд ответил 404 (ресурса действительно нет). */
+export function isNotFoundError(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export class ApiClient {
   private baseURL: string;
 
   constructor(baseURL: string) {
     this.baseURL = baseURL;
   }
 
+  /**
+   * Запрос с повтором временных ошибок.
+   * Повторяем только безопасные GET и только на сервере: у клиента лишняя
+   * задержка заметна пользователю, а SSR-запрос при 429/502 иначе превращается
+   * в ложную 404 на странице.
+   */
   private async request<T>(
+    endpoint: string,
+    options: RequestInit = {}
+  ): Promise<T> {
+    const method = (options.method ?? "GET").toUpperCase();
+    const attempts = isServer && method === "GET" ? SERVER_ATTEMPTS : 1;
+
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await this.requestOnce<T>(endpoint, options);
+      } catch (error) {
+        const retryable =
+          error instanceof ApiError ? RETRYABLE_STATUSES.has(error.status) : isServer;
+
+        if (!retryable || attempt >= attempts) throw error;
+        await sleep(RETRY_DELAY_MS * attempt);
+      }
+    }
+  }
+
+  private async requestOnce<T>(
     endpoint: string,
     options: RequestInit = {}
   ): Promise<T> {
@@ -117,7 +176,7 @@ class ApiClient {
 
     if (!response.ok) {
       const error = await response.json().catch(() => ({ message: 'Network error' }));
-      throw new Error(error.message || `HTTP ${response.status}`);
+      throw new ApiError(response.status, error.message || `HTTP ${response.status}`);
     }
 
     // Handle empty responses (204 No Content)
@@ -258,7 +317,7 @@ class ApiClient {
 
     if (!response.ok) {
       const error = await response.json().catch(() => ({ message: 'Upload failed' }));
-      throw new Error(error.message || `HTTP ${response.status}`);
+      throw new ApiError(response.status, error.message || `HTTP ${response.status}`);
     }
 
     return response.json();

@@ -40,20 +40,14 @@ const FEATURES = [
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://padel-russia.online";
 
 export default async function IndexPage() {
-  // Серверный fetch данных (SSR)
-  let courts: Court[] = [];
-  let articles: Article[] = [];
-  let citySummaries: CitySummary[] = [];
-
-  try {
-    [courts, articles, citySummaries] = await Promise.all([
-      api.getCourts({ sort: "rating" }),
-      api.getArticles({ limit: 3 }),
-      api.getCities().catch(() => [] as CitySummary[]),
-    ]);
-  } catch (error) {
-    console.error("Failed to load data:", error);
-  }
+  // Серверный fetch данных (SSR).
+  // Ошибки не глушим: пустая главная с кодом 200 хуже честной 500 —
+  // краулер зайдёт повторно, а не запомнит «пустой сайт».
+  const [courts, articles, citySummaries] = await Promise.all([
+    api.getCourts({ sort: "rating" }),
+    api.getArticles({ limit: 3 }),
+    api.getCities(),
+  ]);
 
   // Города берём из агрегата /cities — там канонические имена, слаги и счётчики
   const citiesWithCount = citySummaries.map((city) => ({

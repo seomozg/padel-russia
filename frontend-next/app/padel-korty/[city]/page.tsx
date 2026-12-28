@@ -41,15 +41,11 @@ interface CityMetadataProps {
 /**
  * Список городов нужен и в generateMetadata, и в самой странице.
  * cache() схлопывает два вызова в один запрос к бэкенду.
+ *
+ * Ошибку не глушим: пустой список превратил бы ЛЮБОЙ город в 404, хотя
+ * виноват недоступный бэкенд. Пусть будет 500 — краулер вернётся позже.
  */
-const loadCities = cache(async (): Promise<CitySummary[]> => {
-  try {
-    return await api.getCities();
-  } catch (error) {
-    console.error("Failed to load cities:", error);
-    return [];
-  }
-});
+const loadCities = cache(async (): Promise<CitySummary[]> => api.getCities());
 
 function typesPhrase(types: string[]): string | null {
   const adjectives = types.map((type) => TYPE_ADJECTIVE[type]).filter(Boolean);
@@ -132,16 +128,13 @@ export default async function CityLandingPage({ params, searchParams }: CityLand
   const requestedPage = Number.parseInt(String(searchParams.page ?? "1"), 10);
   const page = Number.isFinite(requestedPage) && requestedPage > 0 ? requestedPage : 1;
 
-  let courts: Court[] = [];
-  try {
-    courts = await api.getCourts({
-      city: summary.city,
-      ...(type ? { type } : {}),
-      ...(searchParams.sort ? { sort: searchParams.sort } : {}),
-    });
-  } catch (error) {
-    console.error(`Failed to load courts for ${summary.city}:`, error);
-  }
+  // Ошибка запроса не должна выглядеть как «в городе нет кортов»:
+  // пробрасываем наверх → 500, а не мягкая 200 с пустым списком.
+  const courts = await api.getCourts({
+    city: summary.city,
+    ...(type ? { type } : {}),
+    ...(searchParams.sort ? { sort: searchParams.sort } : {}),
+  });
 
   const totalPages = Math.max(1, Math.ceil(courts.length / PER_PAGE));
   const currentPage = Math.min(page, totalPages);

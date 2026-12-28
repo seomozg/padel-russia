@@ -39,13 +39,10 @@ export function generateMetadata({ searchParams }: CourtsPageProps): Metadata {
 }
 
 export default async function CourtsPage({ searchParams }: CourtsPageProps) {
-  let cities: CitySummary[] = [];
-
-  try {
-    cities = await api.getCities();
-  } catch (error) {
-    console.error("Failed to load cities:", error);
-  }
+  // Ошибку не глушим: и редиректы городов, и список кортов зависят от API.
+  // Пустой каталог с кодом 200 краулер запомнит как «тонкую» страницу —
+  // лучше честная 500, после которой он вернётся.
+  const cities = await api.getCities();
 
   // Город живёт на посадочной /padel-korty/<slug>: старые фасетные URL
   // (/courts?city=Москва) отдаём постоянным редиректом, чтобы не плодить дубли.
@@ -65,17 +62,11 @@ export default async function CourtsPage({ searchParams }: CourtsPageProps) {
     }
   }
 
-  let courts: Court[] = [];
-
-  try {
-    courts = await api.getCourts({
-      type: searchParams.type,
-      sort: searchParams.sort,
-      search: searchParams.search,
-    });
-  } catch (error) {
-    console.error("Failed to load courts:", error);
-  }
+  const courts = await api.getCourts({
+    type: searchParams.type,
+    sort: searchParams.sort,
+    search: searchParams.search,
+  });
 
   const requestedPage = Number.parseInt(String(searchParams.page ?? "1"), 10);
   const page = Number.isFinite(requestedPage) && requestedPage > 0 ? requestedPage : 1;

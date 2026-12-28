@@ -18,15 +18,11 @@ interface NewsPageProps {
 }
 
 export default async function NewsPage({ searchParams }: NewsPageProps) {
-  let articles: ArticleListItem[] = [];
-
-  try {
-    // fields=list — без content: 161 статья весит ~40 КБ вместо ~500 КБ.
-    // Раньше /news показывал только 10 статей (limit по умолчанию на бэкенде).
-    articles = await api.getArticleList({ limit: 1000 });
-  } catch (error) {
-    console.error("Failed to load articles:", error);
-  }
+  // Список статей больше не глотает ошибку: пустая лента новостей с кодом 200
+  // выглядит для поисковика как «на сайте нет контента» — отдаём 500.
+  // fields=list — без content: 161 статья весит ~40 КБ вместо ~500 КБ.
+  // Раньше /news показывал только 10 статей (limit по умолчанию на бэкенде).
+  const articles = await api.getArticleList({ limit: 1000 });
 
   const breadcrumbs = [{ label: "Главная", href: "/" }, { label: "Новости" }];
 

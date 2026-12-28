@@ -10,13 +10,8 @@ export const metadata: Metadata = {
 };
 
 export default async function MapPage() {
-  let courts: Court[] = [];
-
-  try {
-    courts = await api.getCourts();
-  } catch (error) {
-    console.error("Failed to load courts:", error);
-  }
+  // Ошибку не глушим: пустая карта — это 200 без контента, хуже честной 500
+  const courts = await api.getCourts();
 
   return (
     <div className="min-h-screen bg-background">

@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Calendar, Clock, Share2 } from "lucide-react";
-import { api, Article } from "@/lib/api";
+import { cache } from "react";
+import { api, Article, isNotFoundError } from "@/lib/api";
 import JsonLd from "@/components/JsonLd";
 import Breadcrumbs, { breadcrumbJsonLd } from "@/components/Breadcrumbs";
 import { markdownToHtml, markdownToPlainText } from "@/lib/markdown";
@@ -22,19 +23,24 @@ interface ArticleDetailPageProps {
   params: { slug: string };
 }
 
+/**
+ * Статья для generateMetadata и страницы — один запрос (React cache).
+ * 404 → notFound(); 429/5xx/сеть пробрасываем, чтобы отдать 500, а не
+ * объявить существующую статью несуществующей.
+ */
+const loadArticle = cache(async (slug: string): Promise<Article> => {
+  try {
+    return await api.getArticle(slug);
+  } catch (error) {
+    if (isNotFoundError(error)) notFound();
+    throw error;
+  }
+});
+
 export async function generateMetadata({
   params,
 }: ArticleDetailPageProps): Promise<Metadata> {
-  const slug = params.slug;
-  let article: Article | null = null;
-
-  try {
-    article = await api.getArticle(slug);
-  } catch {
-    notFound();
-  }
-
-  if (!article) return {};
+  const article = await loadArticle(params.slug);
 
   // В БД 105 из 161 заголовков длиннее 70 символов — обрезаем по границе слова
   const title = truncate(article.title, 60);
@@ -66,15 +72,7 @@ export async function generateMetadata({
 }
 
 export default async function ArticleDetailPage({ params }: ArticleDetailPageProps) {
-  let article: Article | null = null;
-
-  try {
-    article = await api.getArticle(params.slug);
-  } catch {
-    notFound();
-  }
-
-  if (!article) notFound();
+  const article = await loadArticle(params.slug);
 
   // JSON-LD: Article
   const articleJsonLd = {

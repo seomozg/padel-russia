@@ -16,13 +16,9 @@ export const metadata: Metadata = {
 };
 
 export default async function PadelCitiesPage() {
-  let cities: CitySummary[] = [];
-
-  try {
-    cities = await api.getCities();
-  } catch (error) {
-    console.error("Failed to load cities:", error);
-  }
+  // Ошибку не глушим: пустой список городов отдал бы 200 без контента,
+  // а краулеру нужна честная 500, чтобы вернуться позже
+  const cities = await api.getCities();
 
   const totalCourts = cities.reduce((sum, city) => sum + city.count, 0);
   const indexableCities = cities.filter((city) => city.indexable);
