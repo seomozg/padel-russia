@@ -2,7 +2,6 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import rateLimit from 'express-rate-limit';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
@@ -12,10 +11,15 @@ import { citiesRouter } from './modules/cities/cities.routes';
 import { reviewsRouter } from './modules/reviews/reviews.routes';
 import { mapsRouter } from './modules/maps/maps.routes';
 import { authRouter } from './modules/auth/auth.routes';
+import { createRateLimiters } from './middleware/rate-limit';
 import { redisClient } from './config/redis';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
+
+// За nginx — один прокси: реальный IP клиента берём из X-Forwarded-For.
+// Без этого req.ip = 127.0.0.1 у всех, и лимиты считались бы на один общий бакет.
+app.set('trust proxy', 1);
 
 // Настройка multer для загрузки изображений
 const storage = multer.diskStorage({
@@ -52,11 +56,11 @@ app.use(cors({
 }));
 app.use(express.json());
 
-const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100 // limit each IP to 100 requests per windowMs
-});
-app.use(limiter);
+// Лимиты: читающие запросы и мутации считаются раздельно, внутренний трафик
+// (SSR-фронтенд из Docker-сети) не лимитируется — см. middleware/rate-limit.ts
+const { read: readLimiter, write: writeLimiter } = createRateLimiters();
+app.use(readLimiter);
+app.use(writeLimiter);
 
 // Routes
 app.use('/auth', authRouter);
